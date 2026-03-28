@@ -1,0 +1,30 @@
+# Environment — never commit real keys
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Test cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments (local)
+venv/
+.venv/
+env/
+ENV/
+
+# Virtual environment in parent Assignment/ folder
+../venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
