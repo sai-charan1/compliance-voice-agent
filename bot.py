@@ -1,26 +1,3 @@
-"""
-bot.py — Voice Agent Pipeline
-
-Wires together the Pipecat pipeline:
-  Browser (WebSocket) → Deepgram STT → Groq LLM → Deepgram TTS → Browser
-
-Two design choices worth noting:
-
-1. LLM function calling for handoff — the model itself calls
-   `escalate_to_human(topic, priority)` rather than a hardcoded classifier.
-   This handles edge cases naturally and is the pattern used in production
-   voice agents.
-
-2. Urgency-aware escalation — the LLM also classifies caller frustration
-   level ("normal" vs "urgent") and passes it as a priority flag. The human
-   agent receives this context before picking up, so they know whether they're
-   walking into a routine question or an upset customer threatening a dispute.
-   In regulated financial services, that distinction matters — an unresolved
-   frustrated caller is a potential CFPB complaint.
-
-Transport: WebsocketServerTransport (pure Python, works on Windows/macOS/Linux).
-The browser client connects via client.html using the pipecat-ai JS SDK.
-"""
 
 import asyncio
 import logging
