@@ -114,16 +114,3 @@ pytest tests/ -v
 
 ---
 
-## What makes this stand out
-
-| Feature | Most submissions | This submission |
-|---|---|---|
-| Escalation trigger | Keyword list | LLM function call (escalate_to_human) |
-| Urgency routing | No | Yes — priority=urgent for at-risk callers |
-| Latency visibility | No | Per-turn STT/LLM/TTS + sidebar dashboard |
-| PSTN support | No | Twilio Media Streams, mulaw 8kHz |
-| Compliance logging | No | Structured events with call_sid + duration |
-| Test suite | No | 59 pytest tests, no API keys required |
-| Production framework | No | Pipecat 0.0.108 real-time pipeline (bot.py) |
-| Multi-turn context | No | Full history passed to LLM each turn |
-| FAQ injection | Static prompt | Per-turn keyword retrieval (lightweight RAG) |
