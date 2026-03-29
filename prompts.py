@@ -1,10 +1,3 @@
-"""
-prompts.py — System Prompt
-
-Keeping prompts in a dedicated file makes them easy to audit,
-version, and iterate on — a habit that matters in regulated finance
-where prompt changes can affect compliance behaviour.
-"""
 
 from knowledge import build_faq_summary
 
