@@ -237,15 +237,8 @@ Fields: `call_sid` (Twilio call ID), `priority` (normal/urgent), `topic` (LLM-cl
 
 ---
 
-## Production hardening checklist
 
-If deployed at scale for a regulated financial institution:
 
-- **Guardrails** — every answer grounded in FAQ context; LLM never invents delivery times, fees, or account details
-- **Prompt auditability** — system prompt in `prompts.py`, versioned and reviewable independently of application code
-- **Compliance routing** — urgent escalations logged with full context; supervisors notified before SLA breach
-- **Transcript storage** — full turn-by-turn transcript passed to human agent at handoff; stored for CFPB audit trail
-- **PII handling** — account numbers and card details should be masked in logs (redaction middleware before log sink)
-- **Retry/fallback** — STT failure → fallback prompt; LLM timeout → safe canned response + escalate
-- **Rate limiting** — per-call token budget to prevent runaway LLM costs on adversarial inputs
+
+per-call token budget to prevent runaway LLM costs on adversarial inputs
 - **Monitoring** — per-turn latency already logged; add p50/p95 alerting and escalation-rate anomaly detection
