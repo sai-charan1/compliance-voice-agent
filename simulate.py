@@ -224,9 +224,9 @@ def _print_handoff_context(user_input: str, priority: str):
     print(border * 50)
     print(f"  Priority : {priority.upper()}{note}")
     print(f"  Trigger  : \"{user_input[:70]}\"")
-    print(f"  Context  : transcript available to receiving agent")
+    print("  Context  : transcript available to receiving agent")
     if is_urgent:
-        print(f"  Action   : flag for supervisor review if unresolved")
+        print("  Action   : flag for supervisor review if unresolved")
     print(border * 50)
 
 
