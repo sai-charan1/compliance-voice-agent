@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --upgrade pip
+          pip install pytest ruff black
+          pip install -r requirements.txt || pip install pydantic python-dotenv
+      - name: Ruff
+        run: ruff check knowledge.py prompts.py simulate.py tests/ --ignore E501
+      - name: Pytest
+        run: pytest tests/ -v
