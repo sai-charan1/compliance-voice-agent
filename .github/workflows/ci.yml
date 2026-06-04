@@ -16,10 +16,9 @@ jobs:
           python-version: "3.11"
       - name: Install
         run: |
-          pip install --upgrade pip
-          pip install pytest ruff black
-          pip install -r requirements.txt || pip install pydantic python-dotenv
+          python -m pip install --upgrade pip
+          pip install pytest ruff
       - name: Ruff
-        run: ruff check knowledge.py prompts.py simulate.py tests/ --ignore E501
+        run: ruff check knowledge.py prompts.py simulate.py tests/
       - name: Pytest
         run: pytest tests/ -v
