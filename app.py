@@ -32,7 +32,10 @@ load_dotenv()
 def get_groq():
     return Groq(api_key=os.environ["GROQ_API_KEY"])
 
-DEEPGRAM_KEY = os.environ["DEEPGRAM_API_KEY"]
+DEEPGRAM_KEY = os.environ.get("DEEPGRAM_API_KEY", "")
+# Without a Groq key the app runs in demo mode: the same intent and urgency rules as
+# simulate.py, no LLM, no voice. Add GROQ_API_KEY (and DEEPGRAM_API_KEY for voice) for the full pipeline.
+DEMO_MODE = not os.environ.get("GROQ_API_KEY")
 
 # ─── LLM Tool ─────────────────────────────────────────────────────────────────
 
@@ -101,7 +104,7 @@ def transcribe(audio_bytes: bytes) -> tuple[str, float]:
 
 def speak(text: str) -> tuple[bytes | None, float]:
     """Returns (mp3_bytes, latency_ms)."""
-    if not text:
+    if not text or not DEEPGRAM_KEY:
         return None, 0.0
     t0 = time.monotonic()
     r = requests.post(
@@ -119,8 +122,22 @@ def speak(text: str) -> tuple[bytes | None, float]:
 
 # ─── Agent turn ───────────────────────────────────────────────────────────────
 
+def demo_turn(user_text: str) -> dict:
+    """Rule-based turn used when no LLM key is configured."""
+    from simulate import agent_response, classify
+
+    t0 = time.monotonic()
+    intent = classify(user_text)
+    text, _end, priority = agent_response(user_text, intent)
+    if priority is None and intent == "out_of_scope":
+        priority = "normal"
+    return {"text": text, "priority": priority, "topic": intent.replace("_", " "), "llm_ms": (time.monotonic() - t0) * 1000}
+
+
 def agent_turn(user_text: str, history: list) -> dict:
     """One LLM turn. Returns dict with keys: text, priority, topic, llm_ms"""
+    if DEMO_MODE:
+        return demo_turn(user_text)
     faq_ctx  = get_faq_context(user_text)
     enriched = f"{faq_ctx}\n\nCustomer message: {user_text}" if faq_ctx else user_text
 
@@ -404,6 +421,13 @@ if "turn" not in st.session_state:
 # ─── Sidebar ──────────────────────────────────────────────────────────────────
 
 with st.sidebar:
+    if DEMO_MODE:
+        st.markdown(
+            '<div style="background:#16335f;color:#dbe7ff;padding:10px 12px;border-radius:8px;font-size:13px;">'
+            "Demo mode: rule-based replies, text only. Set GROQ_API_KEY (and DEEPGRAM_API_KEY for voice) "
+            "to use the full LLM and voice pipeline.</div>",
+            unsafe_allow_html=True,
+        )
     # Brand
     st.markdown("""
     <div style="padding: 20px 4px 16px; border-bottom: 1px solid #1a3057; margin-bottom: 20px;">
