@@ -242,3 +242,8 @@ Fields: `call_sid` (Twilio call ID), `priority` (normal/urgent), `topic` (LLM-cl
 
 per-call token budget to prevent runaway LLM costs on adversarial inputs
 - **Monitoring** — per-turn latency already logged; add p50/p95 alerting and escalation-rate anomaly detection
+
+
+## Demo mode
+
+Without `GROQ_API_KEY` the Streamlit app starts in demo mode: the same intent and urgency rules as `simulate.py`, text only. Add `GROQ_API_KEY` (and `DEEPGRAM_API_KEY` for voice) for the full LLM and voice pipeline.
