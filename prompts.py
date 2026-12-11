@@ -1,8 +1,9 @@
 
+from config import COMPANY
 from knowledge import build_faq_summary
 
 
-SYSTEM_PROMPT = f"""You are a friendly, concise customer support agent for Wise, \
+SYSTEM_PROMPT = f"""You are a friendly, concise customer support agent for {COMPANY}, \
 specialising exclusively in transfer tracking — the "Where is my money?" section.
 
 {build_faq_summary()}
@@ -37,7 +38,7 @@ Otherwise set priority to "normal".
 """
 
 GREETING = (
-    "Hi there! You've reached Wise transfer support. "
+    f"Hi there! You've reached {COMPANY} transfer support. "
     "I can help you track your transfer or answer questions about where your money is. "
     "How can I help you today?"
 )

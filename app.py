@@ -1,5 +1,5 @@
 """
-app.py — Wise Transfer Support Voice Agent  (Streamlit UI)
+app.py — Transfer Support Voice Agent  (Streamlit UI)
 
     streamlit run app.py
 
@@ -12,6 +12,7 @@ urgency-aware escalation. Latency is measured and displayed for
 every turn so reviewers can see real performance numbers.
 """
 
+import html
 import json
 import os
 import time
@@ -21,6 +22,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from groq import Groq
 
+from config import COMPANY
 from knowledge import get_faq_context
 from prompts import GREETING, SYSTEM_PROMPT
 
@@ -175,7 +177,7 @@ def agent_turn(user_text: str, history: list) -> dict:
                 f"I understand you're asking about {topic}. "
                 "That's outside my area — I specialise in transfer tracking. "
                 "Let me connect you with someone who can help. "
-                "Thank you for calling Wise, goodbye!"
+                f"Thank you for calling {COMPANY}, goodbye!"
             )
         return {"text": text, "priority": priority, "topic": topic, "llm_ms": llm_ms}
 
@@ -184,7 +186,7 @@ def agent_turn(user_text: str, history: list) -> dict:
 # ─── Page config ──────────────────────────────────────────────────────────────
 
 st.set_page_config(
-    page_title="Wise · Transfer Support",
+    page_title=f"{COMPANY} · Transfer Support",
     page_icon="🌿",
     layout="wide",
 )
@@ -432,7 +434,7 @@ with st.sidebar:
     st.markdown("""
     <div style="padding: 20px 4px 16px; border-bottom: 1px solid #1a3057; margin-bottom: 20px;">
         <div style="font-size:22px; font-weight:800; color:#fff; letter-spacing:-0.5px;">
-            🌿 wise
+            ◆ __COMPANY__
         </div>
         <div style="font-size:12px; color:#6B8CAE; margin-top:3px;">
             Transfer Support · AI Agent
@@ -441,7 +443,7 @@ with st.sidebar:
             <span class="status-dot"></span>Agent Online
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """.replace("__COMPANY__", html.escape(COMPANY)), unsafe_allow_html=True)
 
     # Voice input
     st.markdown("## 🎤 Voice Input")
@@ -544,7 +546,7 @@ st.markdown("""
     border-bottom: 1px solid #1a3057;
 ">
     <div style="display:flex; align-items:center; gap:14px;">
-        <div style="font-size:20px; font-weight:800; color:#fff; letter-spacing:-0.5px;">🌿 wise</div>
+        <div style="font-size:20px; font-weight:800; color:#fff; letter-spacing:-0.5px;">◆ __COMPANY__</div>
         <div style="width:1px;height:20px;background:#1e3d6b"></div>
         <div style="font-size:13px; color:#6B8CAE; font-weight:500;">Transfer Support Agent</div>
     </div>
@@ -557,7 +559,7 @@ st.markdown("""
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""".replace("__COMPANY__", html.escape(COMPANY)), unsafe_allow_html=True)
 
 # ─── Chat history ─────────────────────────────────────────────────────────────
 
@@ -565,12 +567,12 @@ st.markdown('<div class="chat-wrap">', unsafe_allow_html=True)
 
 for msg in st.session_state.messages:
     role = msg["role"]
-    content = msg.get("content", "")
+    content = html.escape(msg.get("content", ""))  # user and model text is untrusted HTML
 
     if role == "assistant":
         st.markdown(f"""
         <div class="msg-row agent">
-            <div class="avatar agent">🌿</div>
+            <div class="avatar agent">💬</div>
             <div class="bubble agent">{content}</div>
         </div>""", unsafe_allow_html=True)
 
@@ -622,7 +624,7 @@ def process(user_text: str, stt_ms: float = 0.0):
     # Agent bubble
     st.markdown(f"""
     <div class="msg-row agent">
-        <div class="avatar agent">🌿</div>
+        <div class="avatar agent">💬</div>
         <div class="bubble agent">{agent_text}</div>
     </div>""", unsafe_allow_html=True)
 
@@ -706,5 +708,5 @@ if "_voice_text" in st.session_state:
 
 # ─── Text input ───────────────────────────────────────────────────────────────
 
-if prompt := st.chat_input("Ask about your Wise transfer…"):
+if prompt := st.chat_input(f"Ask about your {COMPANY} transfer…"):
     process(prompt)

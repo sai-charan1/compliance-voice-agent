@@ -1,4 +1,5 @@
 
+from config import COMPANY
 import asyncio
 import logging
 import os
@@ -213,7 +214,7 @@ async def create_bot(host: str = "0.0.0.0", port: int = 8765) -> tuple[PipelineR
                 "That's outside my area — I handle transfer tracking. "
                 "Let me connect you with a team member who can help. "
                 "I'll make sure they have the context of our conversation. "
-                "Thank you for calling Wise, goodbye!"
+                f"Thank you for calling {COMPANY}, goodbye!"
             )
 
         # Signal the function result to the LLM before we shut down
