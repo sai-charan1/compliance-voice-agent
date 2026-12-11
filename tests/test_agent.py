@@ -13,13 +13,13 @@ giving reviewers confidence that the core routing logic is correct and
 regression-safe.
 """
 
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from knowledge import get_faq_context, FAQS
-from simulate import classify, detect_urgency, agent_response
-
+from knowledge import FAQS, get_faq_context
+from simulate import agent_response, classify, detect_urgency
 
 # ═══════════════════════════════════════════════════════════
 #  knowledge.py — FAQ retrieval

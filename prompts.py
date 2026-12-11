@@ -2,7 +2,6 @@
 from config import COMPANY
 from knowledge import build_faq_summary
 
-
 SYSTEM_PROMPT = f"""You are a friendly, concise customer support agent for {COMPANY}, \
 specialising exclusively in transfer tracking — the "Where is my money?" section.
 
