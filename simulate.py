@@ -11,7 +11,7 @@ Usage:
 """
 
 from config import COMPANY
-from knowledge import get_faq_context, FAQS
+from knowledge import FAQS, get_faq_context
 from prompts import GREETING
 
 # Topics the agent handles — mirrors what's in the system prompt
@@ -157,8 +157,8 @@ def agent_response(user_text: str, intent: str) -> tuple[str, bool, str | None]:
         return answer, False, None
 
     return (
-        "I want to make sure I give you the right information. "
-        "Could you tell me a bit more about your transfer?",
+        ("I want to make sure I give you the right information. "
+         "Could you tell me a bit more about your transfer?"),
         False,
         None,
     )
