@@ -1,5 +1,5 @@
 """
-knowledge.py — Wise FAQ Knowledge Base
+knowledge.py — FAQ Knowledge Base
 
 Stores the 'Where is my money?' FAQs and provides a simple
 context retrieval function. Keeping this as structured data
@@ -7,12 +7,14 @@ context retrieval function. Keeping this as structured data
 swapped out or extended without touching the agent logic.
 """
 
+from config import COMPANY
+
 FAQS = {
     "check_transfer_status": {
         "title": "How do I check my transfer's status?",
         "keywords": ["check", "status", "track", "tracker", "where", "find"],
         "answer": (
-            "You can check your transfer status by logging into your Wise account, "
+            "You can check your transfer status by logging into your {company} account, "
             "going to Home, and clicking the transfer you want to track. "
             "You'll see one of three stages: 'Money being processed' means we're waiting "
             "to receive it from your bank. 'Money received' means we have it and are "
@@ -26,12 +28,12 @@ FAQS = {
         "keywords": ["when", "arrive", "arrival", "how long", "time", "days", "today", "due"],
         "answer": (
             "We give you an estimated delivery time when you set up your transfer — "
-            "you can always check the latest status in your Wise account tracker. "
+            "you can always check the latest status in your {company} account tracker. "
             "If it says 'due today', it should already be there; some banks just need "
             "a few hours to process. Weekends and public holidays don't count as working "
             "days, so if you sent on a Friday, it may not move until Monday. "
             "If your recipient says the money hasn't arrived, ask them to look for a "
-            "payment from 'Wise' on their statement, not your name. You can also download "
+            "payment from '{company}' on their statement, not your name. You can also download "
             "a transfer receipt from the app and give it to them — their bank can use it "
             "to trace the payment."
         ),
@@ -46,7 +48,7 @@ FAQS = {
             "working day. Your recipient can ask their bank to speed it up by providing "
             "the transfer receipt. "
             "Second, your recipient might not recognise the payment — they should look for "
-            "a transaction from 'Wise' (not your name) and check the currency, since their "
+            "a transaction from '{company}' (not your name) and check the currency, since their "
             "bank may have converted the amount."
         ),
     },
@@ -74,7 +76,7 @@ FAQS = {
             "We ask for it when your money hasn't reached us in the expected timeframe, "
             "or when we need to confirm the payment came from an account in your name. "
             "It must clearly show: your full name and account number, your bank's name, "
-            "our name (Wise Ltd) and account number, the date, amount, currency, and "
+            "our name ({company} Ltd) and account number, the date, amount, currency, and "
             "the payment reference. If you can't fit everything in one screenshot, "
             "send two — both must show your account number. Note: for SWIFT payments, "
             "we need a pacs.008 document, and for Australia/New Zealand we need an "
@@ -85,16 +87,21 @@ FAQS = {
         "title": "What is a banking partner reference number?",
         "keywords": ["reference", "partner reference", "banking partner", "UTR", "transaction reference", "number"],
         "answer": (
-            "As well as your Wise transfer number, some transfers also get a banking "
-            "partner reference number. This exists because Wise sends money through "
+            "As well as your {company} transfer number, some transfers also get a banking "
+            "partner reference number. This exists because {company} sends money through "
             "local banking partners in each country. "
             "Give this number to your recipient — they can pass it to their bank to "
-            "track exactly where the money is once it shows as complete on your Wise "
+            "track exactly where the money is once it shows as complete on your {company} "
             "account. Different countries call it different things; in India, for example, "
             "banks refer to it as a UTR (Unique Transaction Reference) number."
         ),
     },
 }
+
+
+# Answers are written with a {company} placeholder so the knowledge base stays brand-neutral.
+for _faq in FAQS.values():
+    _faq["answer"] = _faq["answer"].replace("{company}", COMPANY)
 
 
 def get_faq_context(user_message: str) -> str:

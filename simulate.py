@@ -10,6 +10,7 @@ Usage:
     python simulate.py
 """
 
+from config import COMPANY
 from knowledge import get_faq_context, FAQS
 from prompts import GREETING
 
@@ -101,10 +102,10 @@ def agent_response(user_text: str, intent: str) -> tuple[str, bool, str | None]:
     to show what context the LLM would receive.
     """
     if intent == "greeting":
-        return "Hello! How can I help you with your Wise transfer today?", False, None
+        return f"Hello! How can I help you with your {COMPANY} transfer today?", False, None
 
     if intent == "farewell":
-        return "Thank you for calling Wise support. Have a great day!", True, None
+        return f"Thank you for calling {COMPANY} support. Have a great day!", True, None
 
     # Urgency check runs before in-scope FAQ lookup.
     # A caller who is furious / threatening / in financial distress needs a
@@ -144,7 +145,7 @@ def agent_response(user_text: str, intent: str) -> tuple[str, bool, str | None]:
                 "That's outside my area — I specialise in transfer tracking. "
                 "Let me connect you with a team member who can help. "
                 "I'll make sure they have the context of our conversation. "
-                "Thank you for calling Wise, goodbye!"
+                f"Thank you for calling {COMPANY}, goodbye!"
             )
 
         return msg, True, priority
@@ -165,7 +166,7 @@ def agent_response(user_text: str, intent: str) -> tuple[str, bool, str | None]:
 
 def run():
     print("═" * 60)
-    print("  Wise Transfer Support — Simulation Mode")
+    print(f"  {COMPANY} Transfer Support — Simulation Mode")
     print("  (no API keys needed — shows core agent logic)")
     print("═" * 60)
     print("\n[In the real pipeline: Deepgram STT → Groq LLM → Deepgram TTS]\n")

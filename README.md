@@ -1,249 +1,79 @@
-# Wise Transfer Support — Voice Agent
+# Transfer Support Voice Agent
 
-> **Take-home assignment for SeiAI** · Built by Sai Charan
+A voice and chat agent for "Where is my money?" questions. It answers six transfer-tracking FAQs from a small knowledge base and hands everything else to a human, with a higher priority when the caller sounds frustrated, has waited a long time, or mentions a dispute.
 
-A production-quality voice agent that handles Wise *"Where is my money?"* customer queries.
-Answers 6 specific transfer-tracking FAQs and escalates everything else to a human agent —
-with **urgency-aware routing** that flags frustrated or at-risk callers to senior support immediately.
+The company name is configuration, not code: set `COMPANY_NAME` and the greeting, system prompt, FAQ answers and UI all use it (default `Acme Pay`). The FAQ content is generic example material.
 
----
-
-## Quick start
+## Run it
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env        # fill DEEPGRAM_API_KEY + GROQ_API_KEY
-streamlit run app.py        # open http://localhost:8501
+cp .env.example .env
+streamlit run app.py          # http://localhost:8501
+python simulate.py            # terminal demo, no keys
 ```
 
-Zero-dependency terminal demo (no API keys):
-```bash
-python simulate.py
-```
+Without `GROQ_API_KEY` the app starts in **demo mode**: rule-based replies, text only, using the same intent and urgency rules as `simulate.py`. With `GROQ_API_KEY` (LLM) and `DEEPGRAM_API_KEY` (speech) it runs the full pipeline.
 
-Full walkthrough: [DEMO.md](DEMO.md)
-
----
-
-## Architecture
-
-```
-                    ┌─────────────────────────────────────────┐
-                    │           Caller Input                   │
-                    │   Voice (mic) ──── Text (chat bar)       │
-                    └──────────────────┬──────────────────────┘
-                                       │
-                    ┌──────────────────▼──────────────────────┐
-                    │         Deepgram Nova-2 STT              │
-                    │   streaming transcription · <300ms       │
-                    └──────────────────┬──────────────────────┘
-                                       │
-                    ┌──────────────────▼──────────────────────┐
-                    │        FAQ Context Injection             │
-                    │  keyword retrieval → prepend relevant    │
-                    │  FAQ to message (lightweight RAG)        │
-                    └──────────────────┬──────────────────────┘
-                                       │
-                    ┌──────────────────▼──────────────────────┐
-                    │      Groq · Llama 3.3 70B · ~200ms       │
-                    │                                          │
-                    │   In-scope? → answer from FAQ context    │
-                    │   Out-of-scope? → escalate_to_human()   │
-                    │     └─ urgency check (normal/urgent)     │
-                    └──────┬───────────────────┬──────────────┘
-                           │                   │
-               ┌───────────▼──────┐  ┌────────▼──────────────┐
-               │  FAQ Answer      │  │  Human Handoff         │
-               │  Deepgram TTS    │  │  🟡 normal → queue     │
-               │  → speak reply   │  │  🔴 urgent → senior    │
-               └──────────────────┘  │  + structured log      │
-                                     └───────────────────────┘
-```
-
-### Transport layers
-
-| Interface | File | Transport | Use case |
-|---|---|---|---|
-| Browser demo | `app.py` | HTTP + REST STT/TTS | Quickest to demo |
-| Real-time pipeline | `bot.py` + `run.py` | WebSocket + streaming | Production architecture |
-| PSTN phone call | `twilio_webhook.py` | Twilio Media Streams | Regulated finance clients |
-
----
-
-## Design decisions
-
-### 1. LLM function calling for escalation — not a keyword router
-
-The model calls `escalate_to_human(topic, priority)` when a question is out of scope.
-A keyword router would miss paraphrases like *"how much are you charging me for this transfer?"*
-and misfire on *"when will the fee be deducted?"* (which is in-scope if the transfer is delayed).
-LLM function calling handles ambiguity naturally — the same way SeiAI's production agents work.
-
-### 2. Urgency-aware routing — CFPB-risk detection
-
-The LLM classifies six urgency signal categories:
-
-| Signal | Example | Why it matters |
-|---|---|---|
-| Frustration | *"this is unacceptable"* | Elevated complaint risk |
-| Long wait | *"been waiting 8 days"* | SLA breach, potential reg flag |
-| Dispute threat | *"I'll file a chargeback"* | CFPB/FCRA exposure |
-| Financial stress | *"I need this for rent"* | Consumer harm risk |
-| Repeat contact | *"I've called three times"* | Agent failure, escalation due |
-| Anger | *"I'm furious"* | Immediate de-escalation needed |
-
-`priority="urgent"` routes to a senior agent queue and is logged with `call_sid` + `call_duration_s`
-for supervisor review — the same audit trail a compliance dashboard would consume.
-
-**Critically: urgency overrides topic scope.** A frustrated caller asking an in-scope question
-is still immediately escalated. A FAQ answer to someone threatening a CFPB complaint is not
-a resolution — it's a risk.
-
-### 3. Per-turn FAQ context injection (lightweight RAG)
-
-Rather than bloating the system prompt with all 6 FAQs, relevant text is retrieved on each turn
-via keyword scoring and prepended to the user message. Benefits:
-
-- System prompt stays lean (faster, cheaper, more auditable)
-- Knowledge base (`knowledge.py`) is decoupled from agent logic
-- Swap or extend the FAQ set without touching `prompts.py` or `app.py`
-- In a larger deployment, swap keyword scoring for semantic/vector search with zero architecture changes
-
-### 4. PSTN-first transport
-
-Browser WebRTC is fine for demos. Regulated-finance voice agents run on PSTN:
-outbound collections calls, compliance servicing, IVR replacement. `twilio_webhook.py` implements:
-
-- **Twilio Media Streams** over WebSocket — industry standard for PSTN audio
-- **mulaw 8kHz** encoding — the PSTN audio codec, not 16kHz PCM
-- **Deepgram streaming SDK** — transcription starts before the caller finishes speaking,
-  cutting first-response latency vs. REST
-- **Structured escalation logs** with `call_sid`, `priority`, `topic`, `latency_ms`,
-  `call_duration_s` — ready for CRM webhook or Datadog ingestion
-
-### 5. Prompt auditability
-
-`prompts.py` is versioned separately. In regulated finance, a prompt change that affects
-escalation logic is a compliance event — not a code comment. Keeping the system prompt
-isolated from business logic means:
-
-- Diff is clean and reviewable in a PR
-- Rollback is surgical (no side effects)
-- Compliance team can review without reading application code
-
-### 6. Latency instrumentation
-
-Every turn measures and surfaces STT + LLM + TTS latency individually. This is not a demo
-gimmick — in production voice agents, knowing *which stage* is slow determines the fix:
-STT lag → switch provider or model, LLM lag → reduce context or cache, TTS lag → stream
-chunks instead of waiting for full synthesis.
-
----
-
-## FAQ coverage
-
-| Topic | In scope |
+| Variable | Purpose |
 |---|---|
-| How do I check my transfer's status? | ✅ |
-| When will my money arrive? | ✅ |
-| Why does it say complete but money hasn't arrived? | ✅ |
-| Why is my transfer taking longer than the estimate? | ✅ |
-| What is a proof of payment? | ✅ |
-| What is a banking partner reference number? | ✅ |
-| Exchange rates, fees, cards, accounts, anything else | 🔀 Escalate to human |
+| `COMPANY_NAME` | Name used in prompts, answers and UI (default `Acme Pay`) |
+| `GROQ_API_KEY` | LLM (Llama 3.3 70B on Groq) |
+| `DEEPGRAM_API_KEY` | Speech to text and text to speech |
+| `TWILIO_*`, `NGROK_URL` | Phone-call mode only, see `.env.example` |
 
----
+## Interfaces
 
-## Test suite
+| Interface | File | Use |
+|---|---|---|
+| Browser chat and mic | `app.py` | Quickest way to try it (demo mode needs no keys) |
+| Real-time pipeline | `bot.py` + `run.py` | Pipecat over WebSocket |
+| Phone call | `twilio_webhook.py` | Twilio Media Streams, mulaw 8 kHz |
+
+## How a turn works
+
+```
+speech or text -> (Deepgram STT) -> keyword-retrieved FAQ text added to the message
+  -> LLM with tools: answer from the FAQ, or call escalate_to_human(topic, priority)
+  -> reply (Deepgram TTS) or hand-off with priority normal / urgent
+```
+
+- **Escalation is a function call**, so paraphrases like "how much are you charging me?" are routed by the model instead of a keyword list.
+- **Urgency overrides scope.** A frustrated caller asking an in-scope question is escalated as urgent. Signals: frustration, long waits, threats to dispute or complain, financial stress, repeat contact.
+- **FAQ text is injected per turn** (keyword scoring in `knowledge.py`) instead of putting everything in the system prompt. Swapping in vector search later does not change the agent code.
+- **`prompts.py` is kept separate** so a change to escalation behaviour shows up as its own reviewable diff.
+- **Escalation logs** carry `call_sid`, `priority`, `topic`, `latency_ms` and `call_duration_s` in the phone mode.
+
+Covered topics: check transfer status, arrival time, "complete but not arrived", delays, proof of payment, banking partner reference number. Anything else (rates, fees, cards, accounts) escalates.
+
+## Tests
 
 ```bash
-pytest tests/ -v
-# 59 tests · 0 failures · no API keys required · < 1s
+pip install -r requirements.txt pytest ruff
+pytest -q        # 65 tests, no API keys
 ```
 
-| Class | Tests | What is verified |
-|---|---|---|
-| `TestFAQRetrieval` | 14 | All 6 FAQs retrieve, case-insensitive, typo-tolerant, no false positives |
-| `TestIntentClassifier` | 14 | Greeting/in-scope/out-of-scope/farewell, ordering (out-of-scope beats greeting) |
-| `TestUrgencyDetection` | 10 | All 6 urgency signal categories + normal baselines |
-| `TestAgentResponseRouting` | 12 | Routing correctness incl. urgent-in-scope escalation |
-| `TestMultiTurnScenarios` | 4 | End-to-end caller journeys: happy path, escalation, dispute |
+What they cover: FAQ retrieval, the rule-based intent classifier and urgency detector in `simulate.py`, brand configuration (including a check that no third-party brand name is left in the source), and the Streamlit app run headlessly in demo mode (greeting, in-scope answer, escalation, and HTML escaping of chat text).
 
-Tests exercise the same decision paths the LLM runs in production — giving confidence
-that routing logic is correct and regression-safe without API calls.
+## Known limits
 
----
+- **The LLM, Deepgram and Twilio paths were not run end to end in the environment this was built in** (no API keys, no phone number). They follow each vendor's documented interface but have no automated tests here.
+- **The tests exercise the rule-based demo logic, not the LLM.** They show the intended routing; they do not prove the model follows it.
+- **No latency figures are published here.** Latency is measured per turn at runtime and shown in the UI, but nothing from a production run is claimed.
+- FAQ retrieval is keyword matching over six entries, so it does not scale to a large knowledge base without a vector or hybrid search.
+- Demo-mode replies are rule-based and short.
 
-## Project structure
+## Layout
 
 ```
-wise-voice-agent/
-├── app.py               # Streamlit UI — run this for the demo
-├── bot.py               # Pipecat 0.0.108 real-time WebSocket pipeline
-├── run.py               # Pipecat server entry point
-├── twilio_webhook.py    # FastAPI PSTN server (Twilio Media Streams)
-├── knowledge.py         # 6 Wise FAQs + keyword retrieval
-├── prompts.py           # System prompt — versioned separately
-├── simulate.py          # Terminal demo — zero API keys needed
-├── tests/
-│   └── test_agent.py    # 59 pytest tests
-├── DEMO.md              # Step-by-step demo script
-├── requirements.txt
-├── .env.example
-└── .gitignore
+app.py              Streamlit UI
+bot.py, run.py      Pipecat real-time pipeline
+twilio_webhook.py   FastAPI phone-call server
+config.py           COMPANY_NAME setting
+knowledge.py        FAQs + retrieval
+prompts.py          system prompt and greeting
+simulate.py         rule-based demo engine and terminal demo
+tests/              pytest suite
 ```
 
----
-
-## Stack
-
-| Layer | Choice | Reason |
-|---|---|---|
-| STT | Deepgram Nova-2 | Best accuracy + streaming latency on free tier |
-| LLM | Groq / Llama 3.3 70B | ~200ms TTFT — fast enough for voice on free tier |
-| TTS | Deepgram Aura (Asteria) | Natural voice, streaming SDK, mulaw output for PSTN |
-| Pipeline | Pipecat 0.0.108 | OSS production voice framework; VAD, frame processing, transport abstraction |
-| PSTN | Twilio Media Streams | Industry standard; mulaw 8kHz; works with any carrier |
-| UI | Streamlit | Zero-config browser UI; native `st.audio_input()` for mic access |
-
----
-
-## Latency profile
-
-| Stage | Free-tier latency | Production target |
-|---|---|---|
-| Deepgram Nova-2 STT (streaming) | 250–400 ms | <200ms (dedicated) |
-| Groq Llama 3.3 70B (TTFT) | 180–250 ms | <150ms |
-| Deepgram Aura TTS (streaming first-byte) | 80–120 ms | <80ms |
-| **End-to-end (first audio byte)** | **~600–900ms** | **<500ms** |
-
-**TTS REST vs streaming:** The Streamlit demo uses Deepgram TTS via REST (full audio before playback)
-because `st.audio()` requires complete bytes — adding ~2–3s. The Pipecat pipeline and Twilio server
-use the streaming SDK, delivering the first audio chunk in ~100ms. A production deployment uses
-streaming throughout and stays well under 500ms end-to-end.
-
----
-
-## Escalation log format
-
-```
-WARNING [ESCALATION] call_sid=CA... priority=URGENT topic='frustrated caller,
-        financial stress, long wait' latency_ms=198 call_duration_s=28.3
-```
-
-Structured for direct ingestion by a CRM webhook, Datadog log parser, or compliance dashboard.
-Fields: `call_sid` (Twilio call ID), `priority` (normal/urgent), `topic` (LLM-classified),
-`latency_ms` (end-to-end for that turn), `call_duration_s` (time from call start).
-
----
-
-
-
-
-per-call token budget to prevent runaway LLM costs on adversarial inputs
-- **Monitoring** — per-turn latency already logged; add p50/p95 alerting and escalation-rate anomaly detection
-
-
-## Demo mode
-
-Without `GROQ_API_KEY` the Streamlit app starts in demo mode: the same intent and urgency rules as `simulate.py`, text only. Add `GROQ_API_KEY` (and `DEEPGRAM_API_KEY` for voice) for the full LLM and voice pipeline.
+MIT [LICENSE](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) and [DEMO.md](DEMO.md).

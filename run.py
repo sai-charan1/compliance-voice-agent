@@ -14,13 +14,13 @@ Usage:
 Then open:  http://localhost:7860
 """
 
+from config import COMPANY
 import asyncio
 import logging
 import os
 import sys
 from pathlib import Path
 
-import aiohttp
 from aiohttp import web
 from dotenv import load_dotenv
 
@@ -70,9 +70,9 @@ async def main():
     http_runner = await start_http_server(http_port)
 
     print("\n" + "═" * 55)
-    print("  Wise Transfer Support — Voice Agent")
+    print(f"  {COMPANY} Transfer Support — Voice Agent")
     print("═" * 55)
-    print(f"  Open this in your browser:")
+    print("  Open this in your browser:")
     print(f"  → http://localhost:{http_port}")
     print(f"  WebSocket server : ws://localhost:{ws_port}")
     print("  Press Ctrl+C to stop.")

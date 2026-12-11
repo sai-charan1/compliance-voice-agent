@@ -1,5 +1,5 @@
 """
-tests/test_agent.py — Unit tests for the Wise Transfer Support voice agent.
+tests/test_agent.py — Unit tests for the Transfer Support voice agent.
 
 Run with:
     pytest tests/ -v
@@ -29,7 +29,7 @@ class TestFAQRetrieval:
     """FAQ context injection is the lightweight RAG layer between STT and LLM."""
 
     def test_all_six_faqs_present(self):
-        """Assignment requires exactly 6 Wise transfer-tracking FAQs."""
+        """Assignment requires exactly 6 transfer-tracking FAQs."""
         assert len(FAQS) == 6
 
     def test_transfer_status_retrieved(self):

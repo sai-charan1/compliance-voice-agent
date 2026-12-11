@@ -1,13 +1,12 @@
 
 
+from config import COMPANY
 import asyncio
 import base64
 import json
 import logging
 import os
 import time
-import struct
-from typing import Any
 
 import requests
 from dotenv import load_dotenv
@@ -42,7 +41,7 @@ DEEPGRAM_KEY = os.environ["DEEPGRAM_API_KEY"]
 GROQ_KEY     = os.environ["GROQ_API_KEY"]
 groq_client  = Groq(api_key=GROQ_KEY)
 
-app = FastAPI(title="Wise Transfer Support — Twilio PSTN")
+app = FastAPI(title=f"{COMPANY} Transfer Support — Twilio PSTN")
 
 # ─── LLM Tool ─────────────────────────────────────────────────────────────────
 
@@ -170,7 +169,7 @@ def run_agent(user_text: str, history: list) -> dict:
             text = (
                 f"I understand you're asking about {topic}. "
                 "That's outside my area — I'll connect you with someone who can help. "
-                "Thank you for calling Wise, goodbye!"
+                f"Thank you for calling {COMPANY}, goodbye!"
             )
         return {"text": text, "priority": priority, "topic": topic, "llm_ms": llm_ms}
 
@@ -349,7 +348,7 @@ async def media_stream(ws: WebSocket):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "wise-voice-agent-twilio"}
+    return {"status": "ok", "service": "voice-agent-twilio"}
 
 
 # ─── Dev runner ───────────────────────────────────────────────────────────────

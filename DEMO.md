@@ -1,7 +1,6 @@
-# Demo Script — Wise Transfer Support Voice Agent
+# Demo script
 
-> **Audience:** SeiAI hiring team
-> **Goal:** Show the three layers — zero-dependency logic, browser UI, PSTN phone call
+> Three layers: terminal logic with no keys, the browser app, and a phone call.
 
 ---
 
@@ -89,11 +88,11 @@ uvicorn twilio_webhook:app --host 0.0.0.0 --port 8080
 
 Call your Twilio number. Server logs:
 
-    INFO:  [LATENCY] turn=1 llm=203ms total_agent=241ms call_age=4.2s
+    INFO:  [LATENCY] turn=1 llm=...ms total_agent=...ms call_age=...s
     WARNING: [ESCALATION] call_sid=CA... priority=URGENT topic='financial stress'
-             latency_ms=198 call_duration_s=22.4
+             latency_ms=... call_duration_s=...
 
-mulaw 8kHz, Deepgram streaming SDK, structured logs ready for CRM webhook.
+mulaw 8kHz, Deepgram streaming SDK, structured logs (this section needs real keys and a phone number; it was not run in the build environment).
 
 ---
 
@@ -101,7 +100,7 @@ mulaw 8kHz, Deepgram streaming SDK, structured logs ready for CRM webhook.
 
 ```bash
 pytest tests/ -v
-# 59 tests, 0 failures, no API keys required, runs in < 1s
+# 65 tests, no API keys required
 ```
 
 | Class | Tests | Covers |
@@ -111,6 +110,7 @@ pytest tests/ -v
 | TestUrgencyDetection | 10 | All urgency signal categories + normal baselines |
 | TestAgentResponseRouting | 12 | Full routing including urgent-in-scope escalation |
 | TestMultiTurnScenarios | 4 | End-to-end caller journeys across multiple turns |
+| test_branding_and_ui | 6 | Company-name config, no stray brand names, headless run of the app, HTML escaping |
 
 ---
 
