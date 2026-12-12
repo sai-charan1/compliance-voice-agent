@@ -463,7 +463,7 @@ with st.sidebar:
             with st.spinner("Transcribing…"):
                 try:
                     transcript, stt_ms = transcribe(audio_bytes)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - show any STT failure in the UI
                     st.error(f"STT error: {e}")
                     transcript, stt_ms = "", 0.0
             if transcript:
@@ -612,7 +612,7 @@ def process(user_text: str, stt_ms: float = 0.0):
     with st.spinner(""):
         try:
             result = agent_turn(user_text, st.session_state.messages)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - show any LLM failure in the UI
             st.error(f"LLM error: {e}")
             return
 
@@ -658,8 +658,8 @@ def process(user_text: str, stt_ms: float = 0.0):
             st.markdown('<div class="audio-wrap">', unsafe_allow_html=True)
             st.audio(audio_bytes, format="audio/mpeg", autoplay=True)
             st.markdown('</div>', unsafe_allow_html=True)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001 - voice reply is optional, text is already shown
+        st.caption(f"Voice reply unavailable: {e}")
 
     # Latency chip
     total_ms = stt_ms + llm_ms + tts_ms

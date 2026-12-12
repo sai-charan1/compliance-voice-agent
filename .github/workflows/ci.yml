@@ -17,8 +17,8 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install pytest ruff streamlit groq requests python-dotenv
+          pip install pytest ruff streamlit groq requests python-dotenv fastapi httpx
       - name: Ruff
-        run: ruff check config.py knowledge.py prompts.py simulate.py tests/
+        run: ruff check .
       - name: Pytest
         run: pytest tests/ -v

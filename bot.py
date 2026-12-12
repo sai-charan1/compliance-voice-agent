@@ -1,5 +1,4 @@
 
-from config import COMPANY
 import asyncio
 import logging
 import os
@@ -32,6 +31,7 @@ from pipecat.transports.websocket.server import (
     WebsocketServerTransport,
 )
 
+from config import COMPANY
 from knowledge import get_faq_context
 from prompts import GREETING, SYSTEM_PROMPT
 
