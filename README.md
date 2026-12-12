@@ -59,7 +59,7 @@ The phone-server tests (`tests/test_twilio_webhook.py`) drive the real FastAPI r
 
 ## Known limits
 
-- **What needs real accounts to confirm.** Replies from the Groq model, Deepgram transcription and speech, and a live Twilio call need API keys and a phone number, so the tests above replace those services with fakes. The request formats follow each vendor's documentation (for example, Deepgram speech is requested as raw mulaw with `container=none`), but responses from the real services are not part of the test suite.
+- **Run with real services by the author on 12 December 2026:** a voice question through Deepgram and the Groq model, and a real phone call through Twilio including the escalation hang-up. The automated tests still use fakes for those services (so CI needs no keys), and no latency or accuracy figures were recorded from these runs.
 - **The tests check routing logic, not model behavior.** They show the intended routing; they do not show how the model words its replies.
 - **Phone mode transcribes in about 2 second chunks** through Deepgram's REST endpoint, so a sentence can be split across two turns. Streaming transcription is the natural next step.
 - **No latency figures are published here.** Latency is measured per turn at runtime and shown in the UI, but nothing from a production run is claimed.
