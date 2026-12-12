@@ -1,6 +1,5 @@
 
 
-from config import COMPANY
 import asyncio
 import base64
 import json
@@ -12,20 +11,9 @@ import requests
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
-
-# ── Optional deepgram SDK for streaming STT ──────────────────────────────────
-try:
-    from deepgram import (
-        DeepgramClient,
-        LiveOptions,
-        LiveTranscriptionEvents,
-    )
-    HAS_DEEPGRAM_SDK = True
-except ImportError:
-    HAS_DEEPGRAM_SDK = False
-    logging.warning("deepgram-sdk not installed — using REST STT fallback.")
-
 from groq import Groq
+
+from config import COMPANY
 
 load_dotenv()
 
@@ -37,9 +25,19 @@ from prompts import GREETING, SYSTEM_PROMPT
 
 # ─── Clients ──────────────────────────────────────────────────────────────────
 
-DEEPGRAM_KEY = os.environ["DEEPGRAM_API_KEY"]
-GROQ_KEY     = os.environ["GROQ_API_KEY"]
-groq_client  = Groq(api_key=GROQ_KEY)
+DEEPGRAM_KEY = os.environ.get("DEEPGRAM_API_KEY", "")
+GROQ_KEY     = os.environ.get("GROQ_API_KEY", "")
+_groq_client: Groq | None = None
+
+
+def get_groq() -> Groq:
+    """Create the Groq client on first use so the module imports without keys."""
+    global _groq_client
+    if _groq_client is None:
+        if not GROQ_KEY:
+            raise RuntimeError("GROQ_API_KEY is not set")
+        _groq_client = Groq(api_key=GROQ_KEY)
+    return _groq_client
 
 app = FastAPI(title=f"{COMPANY} Transfer Support — Twilio PSTN")
 
@@ -112,11 +110,13 @@ def mulaw_to_pcm(mulaw_bytes: bytes) -> bytes:
 def tts_to_mulaw(text: str) -> bytes | None:
     """
     Generate speech and convert to 8000 Hz µ-law for Twilio.
-    Deepgram Aura supports mulaw encoding via query param.
+    Deepgram Aura supports mulaw encoding via query param. container=none asks
+    for raw mulaw; the default container is WAV, and a WAV header played as
+    audio causes a click at the start of every reply.
     """
     r = requests.post(
         "https://api.deepgram.com/v1/speak"
-        "?model=aura-asteria-en&encoding=mulaw&sample_rate=8000",
+        "?model=aura-asteria-en&encoding=mulaw&sample_rate=8000&container=none",
         headers={
             "Authorization": f"Token {DEEPGRAM_KEY}",
             "Content-Type": "application/json",
@@ -128,6 +128,22 @@ def tts_to_mulaw(text: str) -> bytes | None:
         logger.error(f"TTS error {r.status_code}: {r.text}")
         return None
     return r.content
+
+
+def rest_transcribe(mulaw_bytes: bytes) -> str:
+    """Transcribe a buffer of 8 kHz mulaw audio with Deepgram's REST endpoint."""
+    r = requests.post(
+        "https://api.deepgram.com/v1/listen"
+        "?model=nova-2&encoding=mulaw&sample_rate=8000",
+        headers={
+            "Authorization": f"Token {DEEPGRAM_KEY}",
+            "Content-Type": "audio/x-mulaw",
+        },
+        data=mulaw_bytes,
+        timeout=10,
+    )
+    r.raise_for_status()
+    return r.json()["results"]["channels"][0]["alternatives"][0]["transcript"].strip()
 
 
 # ─── LLM turn ─────────────────────────────────────────────────────────────────
@@ -144,7 +160,7 @@ def run_agent(user_text: str, history: list) -> dict:
     messages.append({"role": "user", "content": enriched})
 
     t0 = time.monotonic()
-    resp = groq_client.chat.completions.create(
+    resp = get_groq().chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=messages,
         tools=TOOLS,
@@ -187,8 +203,8 @@ async def media_stream(ws: WebSocket):
       Twilio → us:  {"event": "media", "media": {"payload": "<base64 mulaw>"}}
       Us → Twilio:  {"event": "media", "streamSid": "...", "media": {"payload": "<base64 mulaw>"}}
 
-    We buffer audio until a pause (VAD via Deepgram streaming), then
-    run the LLM and stream audio back.
+    Audio is buffered in ~2 s chunks and sent to Deepgram's REST endpoint, then
+    the LLM answers and the reply is sent back as one mulaw media message.
     """
     await ws.accept()
     logger.info("Twilio Media Stream connected")
@@ -198,37 +214,11 @@ async def media_stream(ws: WebSocket):
     history    = []
     audio_buf  = bytearray()
     t_call_start = time.monotonic()
-
-    # Use Deepgram streaming STT if SDK available, else buffer + REST
-    if HAS_DEEPGRAM_SDK:
-        dg_client = DeepgramClient(DEEPGRAM_KEY)
-        dg_conn   = dg_client.listen.websocket.v("1")
-        transcript_ready: asyncio.Queue[str] = asyncio.Queue()
-
-        def on_transcript(_, result, **kw):
-            alt = result.channel.alternatives[0]
-            if result.is_final and alt.transcript.strip():
-                transcript_ready.put_nowait(alt.transcript.strip())
-
-        dg_conn.on(LiveTranscriptionEvents.Transcript, on_transcript)
-        dg_conn.start(LiveOptions(
-            model="nova-2",
-            language="en",
-            encoding="mulaw",
-            sample_rate=8000,
-            channels=1,
-            endpointing=800,   # ms of silence before end-of-utterance
-            smart_format=True,
-        ))
-        streaming_stt = True
-    else:
-        streaming_stt = False
-        transcript_ready = None
-        dg_conn = None
+    call_over = False  # set once we hang up after an escalation
 
     async def send_audio(text: str):
         """TTS → mulaw → send back over WebSocket to Twilio."""
-        audio = await asyncio.get_event_loop().run_in_executor(None, tts_to_mulaw, text)
+        audio = await asyncio.get_running_loop().run_in_executor(None, tts_to_mulaw, text)
         if audio and stream_sid:
             payload = base64.b64encode(audio).decode("utf-8")
             await ws.send_json({
@@ -238,9 +228,9 @@ async def media_stream(ws: WebSocket):
             })
 
     async def process_transcript(transcript: str):
-        nonlocal history
+        nonlocal history, call_over
         t0    = time.monotonic()
-        result = await asyncio.get_event_loop().run_in_executor(
+        result = await asyncio.get_running_loop().run_in_executor(
             None, run_agent, transcript, history
         )
         llm_ms   = result["llm_ms"]
@@ -248,7 +238,7 @@ async def media_stream(ws: WebSocket):
         topic    = result["topic"]
         text     = result["text"]
 
-        # End-to-end latency (LLM part; STT latency tracked in Deepgram callback)
+        # Agent latency (LLM part only)
         total_ms = (time.monotonic() - t0) * 1000
         logger.info(
             f"[LATENCY] turn={len(history)//2 + 1} "
@@ -273,6 +263,7 @@ async def media_stream(ws: WebSocket):
         if priority:
             # Escalated — close the call gracefully
             await asyncio.sleep(0.5)
+            call_over = True
             await ws.close()
 
     # ── Main receive loop ────────────────────────────────────────────────────
@@ -290,43 +281,23 @@ async def media_stream(ws: WebSocket):
                 payload = msg["media"]["payload"]
                 chunk   = base64.b64decode(payload)
 
-                if streaming_stt and dg_conn:
-                    # Feed chunk to Deepgram streaming
-                    dg_conn.send(chunk)
-                    # Check for completed transcripts (non-blocking)
+                # Accumulate and transcribe roughly every 2 s of audio
+                audio_buf.extend(chunk)
+                # 8000 Hz × 1 byte/sample × 2s = 16000 bytes
+                if len(audio_buf) >= 16000:
+                    buf_snapshot = bytes(audio_buf)
+                    audio_buf.clear()
+                    # REST transcribe (off the event loop so media keeps flowing)
                     try:
-                        while True:
-                            transcript = transcript_ready.get_nowait()
+                        transcript = await asyncio.get_running_loop().run_in_executor(
+                            None, rest_transcribe, buf_snapshot
+                        )
+                        if transcript:
                             await process_transcript(transcript)
-                    except asyncio.QueueEmpty:
-                        pass
-                else:
-                    # Fallback: accumulate and process every ~2s of audio
-                    audio_buf.extend(chunk)
-                    # 8000 Hz × 1 byte/sample × 2s = 16000 bytes
-                    if len(audio_buf) >= 16000:
-                        buf_snapshot = bytes(audio_buf)
-                        audio_buf.clear()
-                        # REST transcribe
-                        try:
-                            r = requests.post(
-                                "https://api.deepgram.com/v1/listen"
-                                "?model=nova-2&encoding=mulaw&sample_rate=8000",
-                                headers={
-                                    "Authorization": f"Token {DEEPGRAM_KEY}",
-                                    "Content-Type": "audio/x-mulaw",
-                                },
-                                data=buf_snapshot,
-                                timeout=10,
-                            )
-                            transcript = (
-                                r.json()["results"]["channels"][0]
-                                ["alternatives"][0]["transcript"].strip()
-                            )
-                            if transcript:
-                                await process_transcript(transcript)
-                        except Exception as e:
-                            logger.error(f"STT error: {e}")
+                    except Exception as e:  # noqa: BLE001 - one bad chunk must not drop the call
+                        logger.error(f"STT error: {e}")
+                    if call_over:
+                        break  # we closed the socket after escalating; stop reading
 
             elif event == "stop":
                 logger.info(f"Stream stopped: {stream_sid}")
@@ -335,8 +306,6 @@ async def media_stream(ws: WebSocket):
     except WebSocketDisconnect:
         logger.info("Twilio WebSocket disconnected")
     finally:
-        if dg_conn:
-            dg_conn.finish()
         logger.info(
             f"Call ended: call_sid={call_sid} "
             f"duration={(time.monotonic() - t_call_start):.1f}s "

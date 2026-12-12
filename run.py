@@ -14,7 +14,6 @@ Usage:
 Then open:  http://localhost:7860
 """
 
-from config import COMPANY
 import asyncio
 import logging
 import os
@@ -23,6 +22,8 @@ from pathlib import Path
 
 from aiohttp import web
 from dotenv import load_dotenv
+
+from config import COMPANY
 
 load_dotenv()
 
