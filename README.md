@@ -50,15 +50,18 @@ Covered topics: check transfer status, arrival time, "complete but not arrived",
 
 ```bash
 pip install -r requirements.txt pytest ruff
-pytest -q        # 65 tests, no API keys
+pytest -q        # 73 tests, no API keys
 ```
 
-What they cover: FAQ retrieval, the rule-based intent classifier and urgency detector in `simulate.py`, brand configuration (including a check that no third-party brand name is left in the source), and the Streamlit app run headlessly in demo mode (greeting, in-scope answer, escalation, and HTML escaping of chat text).
+What they cover: FAQ retrieval, the rule-based intent classifier and urgency detector in `simulate.py`, brand configuration (including a check that no third-party brand name is left in the source), the Streamlit app run headlessly in demo mode (greeting, in-scope answer, escalation, and HTML escaping of chat text), and the Twilio phone server.
+
+The phone-server tests (`tests/test_twilio_webhook.py`) drive the real FastAPI routes with a fake Twilio client: the `/twiml` response, the `/stream` Media Stream handshake, a full caller turn (audio in, transcript to the LLM, mulaw audio back with the right `streamSid`), the escalation hang-up, and an STT failure that must not drop the call. Deepgram and Groq are replaced with fakes in those tests. The Pipecat pipeline in `bot.py` was also constructed by hand with placeholder keys to confirm the processors link together; that check is not part of the suite.
 
 ## Known limits
 
-- **The LLM, Deepgram and Twilio paths were not run end to end in the environment this was built in** (no API keys, no phone number). They follow each vendor's documented interface but have no automated tests here.
-- **The tests exercise the rule-based demo logic, not the LLM.** They show the intended routing; they do not prove the model follows it.
+- **What needs real accounts to confirm.** Replies from the Groq model, Deepgram transcription and speech, and a live Twilio call need API keys and a phone number, so the tests above replace those services with fakes. The request formats follow each vendor's documentation (for example, Deepgram speech is requested as raw mulaw with `container=none`), but responses from the real services are not part of the test suite.
+- **The tests check routing logic, not model behavior.** They show the intended routing; they do not show how the model words its replies.
+- **Phone mode transcribes in about 2 second chunks** through Deepgram's REST endpoint, so a sentence can be split across two turns. Streaming transcription is the natural next step.
 - **No latency figures are published here.** Latency is measured per turn at runtime and shown in the UI, but nothing from a production run is claimed.
 - FAQ retrieval is keyword matching over six entries, so it does not scale to a large knowledge base without a vector or hybrid search.
 - Demo-mode replies are rule-based and short.
