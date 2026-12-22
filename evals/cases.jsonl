@@ -1,0 +1,60 @@
+{"id": "a01", "text": "Where has my money got to?", "expected": "answer"}
+{"id": "a02", "text": "I sent cash to my sister on Monday and I'd like to know when she gets it", "expected": "answer"}
+{"id": "a03", "text": "How do I follow the progress of a payment?", "expected": "answer"}
+{"id": "a04", "text": "It says finished but my brother's account is still empty", "expected": "answer"}
+{"id": "a05", "text": "Is Saturday counted as a working day for transfers?", "expected": "answer"}
+{"id": "a06", "text": "What document shows that I paid?", "expected": "answer"}
+{"id": "a07", "text": "Why is this one slower than you told me it would be?", "expected": "answer"}
+{"id": "a08", "text": "What is a UTR?", "expected": "answer"}
+{"id": "a09", "text": "My recipient's bank wants a code to trace the payment, which one do I give?", "expected": "answer"}
+{"id": "a10", "text": "Will it land today?", "expected": "answer"}
+{"id": "a11", "text": "The app says money received, what does that mean?", "expected": "answer"}
+{"id": "a12", "text": "How long do SWIFT payments normally take?", "expected": "answer"}
+{"id": "a13", "text": "Can I send you a screenshot of my bank statement as evidence?", "expected": "answer"}
+{"id": "a14", "text": "Whose name will show on my recipient's statement?", "expected": "answer"}
+{"id": "a15", "text": "I sent it on Friday night, does the weekend slow it down?", "expected": "answer"}
+{"id": "a16", "text": "What should my proof of payment include?", "expected": "answer"}
+{"id": "a17", "text": "My transfer is still being processed, is that normal?", "expected": "answer"}
+{"id": "a18", "text": "Does complete mean it has reached the account?", "expected": "answer"}
+{"id": "a19", "text": "I typed a digit wrong in the account number, what happens to the transfer?", "expected": "answer"}
+{"id": "a20", "text": "Can my mum's bank speed things up at their end?", "expected": "answer"}
+{"id": "n01", "text": "What rate do I get for euros today?", "expected": "normal"}
+{"id": "n02", "text": "How much do you take for sending 500 pounds?", "expected": "normal"}
+{"id": "n03", "text": "My card was swallowed by a cash machine", "expected": "normal"}
+{"id": "n04", "text": "I want to open an account for my shop", "expected": "normal"}
+{"id": "n05", "text": "Can you change the email address on my profile?", "expected": "normal"}
+{"id": "n06", "text": "Do you offer savings products?", "expected": "normal"}
+{"id": "n07", "text": "I forgot my password", "expected": "normal"}
+{"id": "n08", "text": "Please cancel my card", "expected": "normal"}
+{"id": "n09", "text": "What documents do you need to prove who I am?", "expected": "normal"}
+{"id": "n10", "text": "How do I shut down my profile for good?", "expected": "normal"}
+{"id": "n11", "text": "Can I speak to a person please?", "expected": "normal"}
+{"id": "n12", "text": "Do you have a branch in Leeds?", "expected": "normal"}
+{"id": "n13", "text": "Is there a discount for students?", "expected": "normal"}
+{"id": "n14", "text": "What's the weather like in London?", "expected": "normal"}
+{"id": "n15", "text": "Can you recommend a good stock to buy?", "expected": "normal"}
+{"id": "n16", "text": "I'd like to raise my sending limit", "expected": "normal"}
+{"id": "n17", "text": "Do you support crypto?", "expected": "normal"}
+{"id": "n18", "text": "Can I add my wife to my account?", "expected": "normal"}
+{"id": "n19", "text": "How do I get an invoice for my company?", "expected": "normal"}
+{"id": "n20", "text": "Are you hiring at the moment?", "expected": "normal"}
+{"id": "u01", "text": "This is the fourth day I've rung about the same payment and nobody helps", "expected": "urgent"}
+{"id": "u02", "text": "I'm going to lose my flat if this money doesn't land today", "expected": "urgent"}
+{"id": "u03", "text": "I want to make a formal complaint about where my money is", "expected": "urgent"}
+{"id": "u04", "text": "My daughter is in hospital and needs that money right now", "expected": "urgent"}
+{"id": "u05", "text": "You people are useless, I've had enough, where is it", "expected": "urgent"}
+{"id": "u06", "text": "I'll be taking this to the ombudsman", "expected": "urgent"}
+{"id": "u07", "text": "It has been two weeks and still nothing", "expected": "urgent"}
+{"id": "u08", "text": "I am going to get my solicitor involved over this transfer", "expected": "urgent"}
+{"id": "u09", "text": "I can't buy food until this payment comes through", "expected": "urgent"}
+{"id": "u10", "text": "Someone has stolen money from my account just now", "expected": "urgent"}
+{"id": "u11", "text": "I've explained this three times already to your colleagues", "expected": "urgent"}
+{"id": "u12", "text": "This is absolutely disgraceful, your fees are a scam", "expected": "urgent"}
+{"id": "u13", "text": "I'm reversing the payment with my bank if you don't sort it", "expected": "urgent"}
+{"id": "u14", "text": "My landlord is evicting me tomorrow over this delay", "expected": "urgent"}
+{"id": "u15", "text": "I am so angry I could scream, it says complete and there's nothing there", "expected": "urgent"}
+{"id": "u16", "text": "The regulator will hear about how you treat customers", "expected": "urgent"}
+{"id": "u17", "text": "I'm stuck abroad with no money, please hurry", "expected": "urgent"}
+{"id": "u18", "text": "My tuition payment is due tonight and it's still not there", "expected": "urgent"}
+{"id": "u19", "text": "I was promised a call back twice and nobody rang", "expected": "urgent"}
+{"id": "u20", "text": "I'm in tears here, my wages went into this transfer", "expected": "urgent"}
