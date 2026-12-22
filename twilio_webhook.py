@@ -36,7 +36,7 @@ def get_groq() -> Groq:
     if _groq_client is None:
         if not GROQ_KEY:
             raise RuntimeError("GROQ_API_KEY is not set")
-        _groq_client = Groq(api_key=GROQ_KEY)
+        _groq_client = Groq(api_key=GROQ_KEY, max_retries=0)  # a retry would add silence to the call
     return _groq_client
 
 app = FastAPI(title=f"{COMPANY} Transfer Support — Twilio PSTN")
@@ -148,8 +148,23 @@ def rest_transcribe(mulaw_bytes: bytes) -> str:
 
 # ─── LLM turn ─────────────────────────────────────────────────────────────────
 
+LLM_TIMEOUT_S = 8.0  # a caller will not wait longer than this in silence
+
+
+def _hand_off_after_failure(t0: float) -> dict:
+    """The model is down or gave nothing usable. A person takes the call instead of silence."""
+    return {
+        "text": (
+            "I'm sorry, I'm having trouble on my side. "
+            f"Let me connect you with someone who can help. Thank you for calling {COMPANY}, goodbye!"
+        ),
+        # Urgency could not be judged, so the caller is not put at the back of the queue.
+        "priority": "urgent", "topic": "agent unavailable", "llm_ms": (time.monotonic() - t0) * 1000, "failed": True,
+    }
+
+
 def run_agent(user_text: str, history: list) -> dict:
-    """Returns {"text", "priority", "topic", "llm_ms"}."""
+    """Returns {"text", "priority", "topic", "llm_ms"}, plus "failed" when the model could not be used."""
     faq_ctx  = get_faq_context(user_text)
     enriched = f"{faq_ctx}\n\nCustomer message: {user_text}" if faq_ctx else user_text
 
@@ -160,21 +175,32 @@ def run_agent(user_text: str, history: list) -> dict:
     messages.append({"role": "user", "content": enriched})
 
     t0 = time.monotonic()
-    resp = get_groq().chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=messages,
-        tools=TOOLS,
-        tool_choice="auto",
-        max_tokens=400,
-        temperature=0.3,
-    )
+    try:
+        resp = get_groq().chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=messages,
+            tools=TOOLS,
+            tool_choice="auto",
+            max_tokens=400,
+            temperature=0.3,
+            timeout=LLM_TIMEOUT_S,
+        )
+        msg = resp.choices[0].message
+    except Exception:
+        logger.exception("LLM call failed, handing the caller to a person")
+        return _hand_off_after_failure(t0)
     llm_ms = (time.monotonic() - t0) * 1000
-    msg = resp.choices[0].message
 
     if msg.tool_calls:
-        args     = json.loads(msg.tool_calls[0].function.arguments)
-        topic    = args.get("topic", "your question")
-        priority = args.get("priority", "normal")
+        try:
+            args = json.loads(msg.tool_calls[0].function.arguments)
+        except json.JSONDecodeError:
+            args = {}
+        if not isinstance(args, dict):
+            args = {}
+        # The model asked for a person. Bad arguments must not cancel that.
+        topic    = args.get("topic") or "your question"
+        priority = args.get("priority") if args.get("priority") in ("normal", "urgent") else "normal"
         if priority == "urgent":
             text = (
                 "I'm really sorry you've been dealing with this. "
@@ -189,7 +215,10 @@ def run_agent(user_text: str, history: list) -> dict:
             )
         return {"text": text, "priority": priority, "topic": topic, "llm_ms": llm_ms}
 
-    return {"text": msg.content or "", "priority": None, "topic": None, "llm_ms": llm_ms}
+    if not (msg.content or "").strip():
+        logger.error("LLM returned an empty reply, handing the caller to a person")
+        return _hand_off_after_failure(t0)
+    return {"text": msg.content, "priority": None, "topic": None, "llm_ms": llm_ms}
 
 
 # ─── Twilio Media Stream WebSocket ────────────────────────────────────────────

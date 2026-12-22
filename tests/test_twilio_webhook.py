@@ -145,3 +145,49 @@ def test_get_groq_requires_key(monkeypatch):
     monkeypatch.setattr(tw, "GROQ_KEY", "")
     with pytest.raises(RuntimeError):
         tw.get_groq()
+
+
+class BrokenGroq(FakeGroq):
+    def _create(self, **kwargs):
+        raise TimeoutError("groq did not answer")
+
+
+def test_llm_failure_hands_the_caller_to_a_person_instead_of_silence(client, monkeypatch):
+    spoken = []
+    monkeypatch.setattr(tw, "_groq_client", BrokenGroq(None))
+    monkeypatch.setattr(tw, "tts_to_mulaw", lambda text: spoken.append(text) or b"\x7f" * 800)
+    with client.websocket_connect("/stream") as ws:
+        ws.send_text(json.dumps(START))
+        ws.send_text(json.dumps(MEDIA))
+        assert ws.receive_json()["event"] == "media"  # the caller hears something
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+    assert "connect you with someone" in spoken[0]
+
+
+@pytest.mark.parametrize("content", [None, "", "  "])
+def test_empty_reply_is_a_handoff(monkeypatch, content):
+    monkeypatch.setattr(tw, "_groq_client", FakeGroq(fake_llm(content=content)))
+    result = tw.run_agent("where is my transfer", [])
+    assert result["failed"] and result["priority"] == "urgent"
+
+
+@pytest.mark.parametrize("tool", [{}, {"topic": None, "priority": "very"}, ["not", "a", "dict"]])
+def test_bad_tool_arguments_still_hand_off(monkeypatch, tool):
+    monkeypatch.setattr(tw, "_groq_client", FakeGroq(fake_llm(tool=tool or {"x": 1})))
+    result = tw.run_agent("what are your fees", [])
+    assert result["priority"] == "normal" and result["topic"] == "your question"
+
+
+def test_truncated_tool_arguments_still_hand_off(monkeypatch):
+    response = fake_llm(tool={"topic": "fees"})
+    response.choices[0].message.tool_calls[0].function.arguments = '{"topic": "fe'
+    monkeypatch.setattr(tw, "_groq_client", FakeGroq(response))
+    assert tw.run_agent("what are your fees", [])["priority"] == "normal"
+
+
+def test_llm_call_has_a_timeout(monkeypatch):
+    fake = FakeGroq(fake_llm())
+    monkeypatch.setattr(tw, "_groq_client", fake)
+    tw.run_agent("where is my transfer", [])
+    assert fake.calls[0]["timeout"] == tw.LLM_TIMEOUT_S

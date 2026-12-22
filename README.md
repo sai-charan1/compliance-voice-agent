@@ -50,12 +50,33 @@ Covered topics: check transfer status, arrival time, "complete but not arrived",
 
 ```bash
 pip install -r requirements.txt pytest ruff
-pytest -q        # 73 tests, no API keys
+pytest -q        # 86 tests, no API keys
 ```
 
 What they cover: FAQ retrieval, the rule-based intent classifier and urgency detector in `simulate.py`, brand configuration (including a check that no third-party brand name is left in the source), the Streamlit app run headlessly in demo mode (greeting, in-scope answer, escalation, and HTML escaping of chat text), and the Twilio phone server.
 
-The phone-server tests (`tests/test_twilio_webhook.py`) drive the real FastAPI routes with a fake Twilio client: the `/twiml` response, the `/stream` Media Stream handshake, a full caller turn (audio in, transcript to the LLM, mulaw audio back with the right `streamSid`), the escalation hang-up, and an STT failure that must not drop the call. Deepgram and Groq are replaced with fakes in those tests. The Pipecat pipeline in `bot.py` was also constructed by hand with placeholder keys to confirm the processors link together; that check is not part of the suite.
+The phone-server tests (`tests/test_twilio_webhook.py`) drive the real FastAPI routes with a fake Twilio client: the `/twiml` response, the `/stream` Media Stream handshake, a full caller turn (audio in, transcript to the LLM, mulaw audio back with the right `streamSid`), the escalation hang-up, an STT failure that must not drop the call, and a model that fails, times out or returns nothing usable, which must hand the caller to a person. Deepgram and Groq are replaced with fakes in those tests. The Pipecat pipeline in `bot.py` was also constructed by hand with placeholder keys to confirm the processors link together; that check is not part of the suite.
+
+## Routing evaluation
+
+60 hand-written caller messages, 20 for each correct outcome: answer from the FAQ, hand off, or hand off as urgent. They were committed before any version of the agent was run on them.
+
+```bash
+python -m evals.run --backend rules                      # no keys
+GROQ_API_KEY=... python -m evals.run --backend llm --write   # the phone agent itself
+```
+
+| | Keyword rules (demo mode) | LLM agent |
+|---|---|---|
+| Routed correctly | 25/60 | not measured yet |
+| Urgent callers caught | 4/20 | not measured yet |
+| Calm callers wrongly marked urgent | 0/40 | not measured yet |
+
+The rules miss most urgent callers because people rarely use the listed words: "I'm going to lose my flat if this money doesn't land today" contains none of them. That is why the phone agent lets the model decide. The messages are written by one person and are single turns, so treat the result as a comparison between versions, not as accuracy on real calls.
+
+## When the model fails
+
+The language model gets 8 seconds and no retry. If it fails, times out or returns nothing usable, the caller hears an apology and is handed to a person as urgent. Before this, the caller heard silence.
 
 ## Known limits
 
